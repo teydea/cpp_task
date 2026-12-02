@@ -22,6 +22,7 @@
     <ClInclude Include="include\Domain.h" />
     <ClInclude Include="include\Function.h" />
     <ClInclude Include="include\GradientDescent.h" />
+    <ClInclude Include="include\LineSearch.h" />
     <ClInclude Include="include\Optimizer.h" />
     <ClInclude Include="include\RandomSearch.h" />
     <ClInclude Include="include\StopCriterion.h" />
@@ -31,6 +32,7 @@
     <ClCompile Include="src\Domain.cpp" />
     <ClCompile Include="src\Function.cpp" />
     <ClCompile Include="src\GradientDescent.cpp" />
+    <ClCompile Include="src\LineSearch.cpp" />
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\Optimizer.cpp" />
     <ClCompile Include="src\RandomSearch.cpp" />
