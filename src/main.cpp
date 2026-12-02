@@ -4,7 +4,10 @@
 #include "TestFunctions.h"
 #include "Domain.h"
 #include "StopCriterion.h"
+#include "LineSearch.h"
 #include "GradientDescent.h"
+
+const double EPS = 1e-8;
 
 static void print(const char* tag, const OptimizationResult& r) {
     std::cout << std::setw(4) << tag << ": x=(";
@@ -15,15 +18,15 @@ static void print(const char* tag, const OptimizationResult& r) {
 
 int main() {
     {
-        std::cout << "--- Sphere(2), x0=(3, -4) --- \n";
-        //Sphere sphere(2);
+        std::cout << "--- Rosenbrock(2), x0=(3, -4) --- \n";
         Rosenbrock rb(2);
         ClosedRectangle box(2, { -10.0, -10.0 }, { 10.0, 10.0 });
         Vector x0 = { 3.0, -4.0 };
+        FibonacciLineSearch fib(0.5, EPS);
+        MaxIterations crit(10000);
 
-        MaxIterations crit_gd(10000);
-        GradientDescent gd(1.0);
-        print("GD", gd.optimize(rb, box, x0, crit_gd));
+        GradientDescent gd(fib, 1.0);
+        print("GD", gd.optimize(rb, box, x0, crit));
     }
     
     return 0;

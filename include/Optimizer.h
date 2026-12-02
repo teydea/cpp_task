@@ -13,5 +13,10 @@ struct OptimizationResult {
 class Optimizer {
 public:
 	virtual ~Optimizer() = default;
-	virtual OptimizationResult optimize(const Function& func, const Domain& domain, const Vector& x0, StopCriterion& crit) = 0;
+	virtual OptimizationResult optimize(
+		const Function& func, 
+		const Domain& domain, 
+		const Vector& x0, 
+		StopCriterion& crit
+	) = 0;
 };
