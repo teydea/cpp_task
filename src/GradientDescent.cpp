@@ -21,12 +21,10 @@ OptimizationResult GradientDescent::optimize(
     for (int iter = 1; ; ++iter) {
         Vector g = func.gradient(x, h_);
 
-        // Считаем норму градиента
         double norm = 0.0;
         for (double val : g) norm += val * val;
         norm = std::sqrt(norm);
 
-        // Формируем единичный вектор направления спуска
         Vector dir(g.size(), 0.0);
         if (norm > 1e-15) {
             for (size_t i = 0; i < g.size(); ++i) {
