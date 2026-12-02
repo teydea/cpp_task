@@ -25,7 +25,7 @@ int main() {
         FibonacciLineSearch fib(0.5, EPS);
         MaxIterations crit(10000);
 
-        GradientDescent gd(fib, 1.0);
+        GradientDescent gd(fib, 1e-6);
         print("GD", gd.optimize(rb, box, x0, crit));
     }
     
