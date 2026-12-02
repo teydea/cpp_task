@@ -22,7 +22,7 @@ private:
     double max_step_;
     double eps_;
 
-    static int fib(int n);
+    static double fib(int n);
 
 public:
 public:

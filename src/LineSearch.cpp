@@ -4,10 +4,10 @@ FibonacciLineSearch::FibonacciLineSearch(double max_step, double eps)
     : max_step_(max_step), eps_(eps) {
 }
 
-int FibonacciLineSearch::fib(int n) {
-    int a = 1.0, b = 1.0;
+double  FibonacciLineSearch::fib(int n) {
+    double  a = 1.0, b = 1.0;
     for (int i = 2; i <= n; ++i) {
-        int next = a + b;
+        double  next = a + b;
         a = b;
         b = next;
     }
