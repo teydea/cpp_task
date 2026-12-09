@@ -25,7 +25,6 @@ private:
     static double fib(int n);
 
 public:
-public:
     FibonacciLineSearch(double max_step = 1.0, double eps = 1e-6);
 
     double findStep(
