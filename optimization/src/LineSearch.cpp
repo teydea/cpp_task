@@ -19,7 +19,8 @@ double FibonacciLineSearch::findStep(
     const Domain& domain,
     const Vector& x,
     const Vector& dir,
-    double f_curr) const
+    double f_curr
+) const
 {
     int N = 1;
     while (fib(N) < max_step_ / eps_) {

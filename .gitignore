@@ -1,4 +1,6 @@
-.vs/
-x64/
-NumGradDesc/
-NumGradDesc.vcxproj.user
+**/.vs/
+**/x64/
+NumGradDesc/NumGradDesc/
+NumGradDesc/NumGradDesc.vcxproj.user
+IO/IO/
+IO/IO.vcxproj.user

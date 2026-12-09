@@ -7,8 +7,10 @@ GradientDescent::GradientDescent(const LineSearch& line_search, double h)
 }
 
 OptimizationResult GradientDescent::optimize(
-    const Function& func, const Domain& domain,
-    const Vector& x0, StopCriterion& crit)
+    const Function& func, 
+    const Domain& domain,
+    const Vector& x0, 
+    StopCriterion& crit)
 {
     OptimizationResult res;
     Vector x = domain.clip(x0);

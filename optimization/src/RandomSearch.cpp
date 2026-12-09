@@ -5,8 +5,10 @@ RandomSearch::RandomSearch(double p, double delta, unsigned seed)
 }
 
 OptimizationResult RandomSearch::optimize(
-    const Function& func, const Domain& domain,
-    const Vector& x0, StopCriterion& crit)
+    const Function& func, 
+    const Domain& domain,
+    const Vector& x0, StopCriterion& crit
+)
 {
     std::mt19937 rng(seed_);
     std::uniform_real_distribution<double> unif(0.0, 1.0);
