@@ -25,4 +25,7 @@ public:
     Vector clip(const Vector& x) const override;
     Vector sampleUniform(std::mt19937& rng) const override;
     Vector sampleLocal(const Vector& x, double delta, std::mt19937& rng) const override;
+
+    const Vector& lower() const { return lower_bound_; }
+    const Vector& upper() const { return upper_bound_; }
 };
