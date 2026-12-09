@@ -1,44 +1,65 @@
 #include "RandomSearch.h"
-
-RandomSearch::RandomSearch(double p, double delta, unsigned seed)
-    : p_(p), delta_(delta), seed_(seed) {
-}
+#include <stdexcept>
 
 OptimizationResult RandomSearch::optimize(
-    const Function& func, 
+    const Function& func,
     const Domain& domain,
-    const Vector& x0, StopCriterion& crit
-)
+    const Vector& x0,
+    const std::vector<std::shared_ptr<StopCriterion>>& rules,
+    ProgressHook hook)
 {
-    std::mt19937 rng(seed_);
-    std::uniform_real_distribution<double> unif(0.0, 1.0);
+    if (rules.empty()) {
+        throw std::invalid_argument("RandomSearch needs at least one stop criterion");
+    }
 
-    OptimizationResult res;
+    OptimizationResult result;
     Vector x = domain.clip(x0);
     double f = func.value(x);
-    res.history.push_back(x);
+    result.history.push_back(x);
 
     Vector x_prev = x;
     double f_prev = f;
 
-    for (int iter = 1; ; ++iter) {
-        Vector y = (unif(rng) < p_)
-            ? domain.sampleLocal(x, delta_, rng)
-            : domain.sampleUniform(rng);
-
-        double fy = func.value(y);
-        if (fy < f) {
-            x_prev = x; f_prev = f;
-            x = y; f = fy;
-        }
-        res.history.push_back(x);
-
-        if (crit.stop(iter, f, f_prev, x, x_prev)) {
-            res.iters = iter;
-            break;
+    Snapshot snap{ x, x_prev, f, f_prev, 0, false };
+    if (hook) hook(snap);
+    for (auto& rule : rules) {
+        if (rule->should_stop(snap)) {
+            result.x = x;
+            result.f = f;
+            result.reason = rule->describe();
+            return result;
         }
     }
 
-    res.x = x; res.f = f;
-    return res;
+    std::uniform_real_distribution<double> u(0.0, 1.0);
+
+    for (int iter = 1; ; ++iter) {
+        Vector y = (u(rng_) < p_)
+            ? domain.sampleLocal(x, delta_, rng_)
+            : domain.sampleUniform(rng_);
+        double fy = func.value(y);
+
+        bool improved = false;
+        if (fy < f) {
+            x_prev = x;
+            f_prev = f;
+            x = std::move(y);
+            f = fy;
+            improved = true;
+        }
+
+        result.history.push_back(x);
+        snap = { x, x_prev, f, f_prev, iter, improved };
+        if (hook) hook(snap);
+
+        for (auto& rule : rules) {
+            if (rule->should_stop(snap)) {
+                result.x = x;
+                result.f = f;
+                result.iters = iter;
+                result.reason = rule->describe();
+                return result;
+            }
+        }
+    }
 }
