@@ -1,60 +1,76 @@
-#include "LineSearch.h"
 #include "GradientDescent.h"
 #include <cmath>
-
-GradientDescent::GradientDescent(const LineSearch& line_search, double h)
-    : line_search_(line_search), h_(h) {
-}
+#include <stdexcept>
 
 OptimizationResult GradientDescent::optimize(
-    const Function& func, 
+    const Function& func,
     const Domain& domain,
-    const Vector& x0, 
-    StopCriterion& crit)
+    const Vector& x0,
+    const std::vector<std::shared_ptr<StopCriterion>>& rules,
+    ProgressHook hook)
 {
-    OptimizationResult res;
+    if (rules.empty()) {
+        throw std::invalid_argument("GradientDescent needs at least one stop criterion");
+    }
+
+    OptimizationResult result;
     Vector x = domain.clip(x0);
     double f = func.value(x);
-    res.history.push_back(x);
+    result.history.push_back(x);
 
     Vector x_prev = x;
     double f_prev = f;
 
-    for (int iter = 1; ; ++iter) {
-        Vector g = func.gradient(x, h_);
-
-        double norm = 0.0;
-        for (double val : g) norm += val * val;
-        norm = std::sqrt(norm);
-
-        Vector dir(g.size(), 0.0);
-        if (norm > 1e-15) {
-            for (size_t i = 0; i < g.size(); ++i) {
-                dir[i] = -g[i] / norm;
-            }
-        }
-
-        double step = line_search_.findStep(func, domain, x, dir, f);
-
-        if (step > 0.0) {
-            x_prev = x;
-            f_prev = f;
-            for (size_t i = 0; i < x.size(); ++i) {
-                x[i] += step * dir[i];
-            }
-            x = domain.clip(x);
-            f = func.value(x);
-        }
-
-        res.history.push_back(x);
-
-        if (crit.stop(iter, f, f_prev, x, x_prev)) {
-            res.iters = iter;
-            break;
+    Snapshot snap{ x, x_prev, f, f_prev, 0, false };
+    if (hook) hook(snap);
+    for (auto& rule : rules) {
+        if (rule->should_stop(snap)) {
+            result.x = x;
+            result.f = f;
+            result.reason = rule->describe();
+            return result;
         }
     }
 
-    res.x = x;
-    res.f = f;
-    return res;
+    for (int iter = 1; ; ++iter) {
+        Vector g = func.gradient(x, h_);
+        double nrm = 0.0;
+        for (double v : g) nrm += v * v;
+        nrm = std::sqrt(nrm);
+
+        bool improved = false;
+        if (nrm > 1e-14) {
+            Vector dir(g.size(), 0.0);
+            for (std::size_t i = 0; i < g.size(); ++i) dir[i] = -g[i] / nrm;
+
+            double step = line_search_.findStep(func, domain, x, dir, f);
+            if (step > 0.0) {
+                Vector xn = x;
+                for (std::size_t i = 0; i < xn.size(); ++i) xn[i] += step * dir[i];
+                xn = domain.clip(xn);
+                double fn = func.value(xn);
+                if (fn < f) {
+                    x_prev = x;
+                    f_prev = f;
+                    x = std::move(xn);
+                    f = fn;
+                    improved = true;
+                }
+            }
+        }
+
+        result.history.push_back(x);
+        snap = { x, x_prev, f, f_prev, iter, improved };
+        if (hook) hook(snap);
+
+        for (auto& rule : rules) {
+            if (rule->should_stop(snap)) {
+                result.x = x;
+                result.f = f;
+                result.iters = iter;
+                result.reason = rule->describe();
+                return result;
+            }
+        }
+    }
 }
