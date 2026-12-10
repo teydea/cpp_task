@@ -39,6 +39,12 @@
     <ClInclude Include="include\LineSearch.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="PlotWidget.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\OptimizationApp.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\Domain.cpp">
@@ -66,6 +72,12 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\LineSearch.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="PlotWidget.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\OptimizationApp.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
