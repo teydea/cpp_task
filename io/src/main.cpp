@@ -122,14 +122,14 @@ void parseFile(const string& filename,
     file.close();
 }
 
-int main()
+int main(int argc, char* argv[])
 {
     vector<string> headers;
     vector<vector<double>> data;
 
     try
     {
-        parseFile("input.txt", headers, data);
+        parseFile(argc > 1 ? argv[1] : "data/input.tsv", headers, data);
 
         for (size_t i = 0; i < headers.size(); i++)
             cout << headers[i] << '\t';
@@ -146,7 +146,7 @@ int main()
     catch (const exception& e)
     {
         cerr << "Error: " << e.what() << endl;
-        return 148867;
+        return 1;
     }
 
     return 0;
