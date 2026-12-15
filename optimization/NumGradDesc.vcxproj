@@ -28,10 +28,10 @@
     <ClInclude Include="include\RandomSearch.h" />
     <ClInclude Include="include\StopCriterion.h" />
     <ClInclude Include="include\TestFunctions.h" />
-    <ClInclude Include="PlotWidget.h" />
+    <ClInclude Include="include\PlotWidget.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="PlotWidget.cpp" />
+    <ClCompile Include="src\PlotWidget.cpp" />
     <ClCompile Include="src\Domain.cpp" />
     <ClCompile Include="src\Function.cpp" />
     <ClCompile Include="src\GradientDescent.cpp" />
