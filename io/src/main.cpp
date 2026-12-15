@@ -7,6 +7,59 @@
 
 using namespace std;
 
+class ParserException : public runtime_error
+{
+public:
+    explicit ParserException(const string& message)
+        : runtime_error(message) {}
+};
+
+class FileOpenException : public ParserException
+{
+public:
+    explicit FileOpenException(const string& filename)
+        : ParserException("Cannot open file: " + filename) {}
+};
+
+class HeaderReadException : public ParserException
+{
+public:
+    HeaderReadException()
+        : ParserException("Cannot read header") {}
+};
+
+class EmptyColumnNameException : public ParserException
+{
+public:
+    explicit EmptyColumnNameException(size_t column)
+        : ParserException("Empty column name: " + to_string(column)) {}
+};
+
+class IncorrectColumnCountException : public ParserException
+{
+public:
+    IncorrectColumnCountException(int line, size_t expected, size_t actual)
+        : ParserException("Line " + to_string(line) +
+            ": incorrect number of columns (expected " + to_string(expected) +
+            ", got " + to_string(actual) + ")") {}
+};
+
+class InvalidNumberException : public ParserException
+{
+public:
+    InvalidNumberException(int line, size_t column, const string& value)
+        : ParserException("Line " + to_string(line) +
+            ", column " + to_string(column) +
+            ": invalid number '" + value + "'") {}
+};
+
+class FileReadException : public ParserException
+{
+public:
+    FileReadException()
+        : ParserException("File reading error") {}
+};
+
 vector<string> split(const string& line, char delimiter)
 {
     vector<string> result;
@@ -34,14 +87,14 @@ void parseFile(const string& filename,
 
     if (!file.is_open())
     {
-        throw runtime_error("Cannot open file: " + filename);
+        throw FileOpenException(filename);
     }
 
     string line;
 
     if (!getline(file, line))
     {
-        throw runtime_error("Cannot read header");
+        throw HeaderReadException();
     }
 
     if (!line.empty() && line.back() == '\r')
@@ -61,8 +114,7 @@ void parseFile(const string& filename,
     {
         if (headers[i].find_first_not_of(" \t") == string::npos)
         {
-            throw runtime_error(
-                "Empty column name: " + to_string(i + 1));
+            throw EmptyColumnNameException(i + 1);
         }
     }
 
@@ -80,9 +132,8 @@ void parseFile(const string& filename,
 
         if (values.size() != headers.size())
         {
-            throw runtime_error(
-                "Line " + to_string(lineNumber) +
-                ": incorrect number of columns");
+            throw IncorrectColumnCountException(
+                lineNumber, headers.size(), values.size());
         }
 
         for (size_t i = 0; i < values.size(); i++)
@@ -92,20 +143,14 @@ void parseFile(const string& filename,
 
             if (!(stream >> number))
             {
-                throw runtime_error(
-                    "Line " + to_string(lineNumber) +
-                    ", column " + to_string(i + 1) +
-                    ": invalid number '" + values[i] + "'");
+                throw InvalidNumberException(lineNumber, i + 1, values[i]);
             }
 
             stream >> ws;
 
             if (!stream.eof())
             {
-                throw runtime_error(
-                    "Line " + to_string(lineNumber) +
-                    ", column " + to_string(i + 1) +
-                    ": invalid number '" + values[i] + "'");
+                throw InvalidNumberException(lineNumber, i + 1, values[i]);
             }
 
             row.push_back(number);
@@ -116,7 +161,7 @@ void parseFile(const string& filename,
 
     if (file.bad() || !file.eof())
     {
-        throw runtime_error("File reading error");
+        throw FileReadException();
     }
 
     file.close();
@@ -143,9 +188,14 @@ int main(int argc, char* argv[])
             cout << endl;
         }
     }
-    catch (const exception& e)
+    catch (const ParserException& e)
     {
         cerr << "Error: " << e.what() << endl;
+        return 1;
+    }
+    catch (const exception& e)
+    {
+        cerr << "Unexpected error: " << e.what() << endl;
         return 1;
     }
 
