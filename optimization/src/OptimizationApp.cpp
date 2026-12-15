@@ -72,7 +72,7 @@ int runOptimizationApp(int argc, char** argv) {
 
             try {
                 ProgressHook hook = [&](const Snapshot& snap) {
-                    if (snap.iter == 0) return; // beginRun already drew the start.
+                    if (snap.iter == 0) return;
                     batch.emplace_back(snap.x[0], snap.x[1]);
                     if (batch.size() >= 64) flush();
                 };
