@@ -1,0 +1,10 @@
+NEW TEXT:
+pear kiwi_DYN kiwi mango_DYN
+mango apple
+
+NEW DICT:
+apple
+kiwi
+mango
+pear
+plum

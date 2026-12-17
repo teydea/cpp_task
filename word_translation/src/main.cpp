@@ -1,15 +1,46 @@
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
 #include <fstream>
 #include <iostream>
 #include <limits>
-#include <map>
-#include <numeric>
 #include <set>
+#include <numeric>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+class VocabularyException : public std::runtime_error {
+public:
+    explicit VocabularyException(const std::string& message)
+        : std::runtime_error(message) {}
+};
+
+class InvalidModeException : public VocabularyException {
+public:
+    explicit InvalidModeException(const std::string& mode)
+        : VocabularyException("Invalid mode: " + mode) {}
+};
+
+class FileOpenException : public VocabularyException {
+public:
+    FileOpenException(const std::string& type, const std::string& path)
+        : VocabularyException("Cannot open " + type + ": " + path) {}
+};
+
+class FileReadException : public VocabularyException {
+public:
+    FileReadException(const std::string& type, const std::string& path)
+        : VocabularyException("Cannot read " + type + ": " + path) {}
+};
+
+class DictionaryFormatException : public VocabularyException {
+public:
+    explicit DictionaryFormatException(std::size_t line)
+        : VocabularyException("Dictionary line " + std::to_string(line) +
+                              ": expected one word per line") {}
+};
 
 std::string lowercase(std::string word) {
     for (char& ch : word)
@@ -43,60 +74,89 @@ Mode parseMode(const std::string& arg) {
     if (arg == "n" || arg == "nothing") return Mode::Skip;
     if (arg == "a" || arg == "add") return Mode::Extend;
     if (arg == "f" || arg == "find") return Mode::Correct;
-    throw std::runtime_error("Invalid mode: " + arg);
+    throw InvalidModeException(arg);
 }
 
 class Vocabulary {
-    std::map<std::string, std::string> entries;
+    std::set<std::string> entries;
 
     std::string correction(const std::string& word) const {
         std::size_t bestDistance = std::numeric_limits<std::size_t>::max();
-        std::set<std::string> nearest;
+        auto best = entries.end();
 
-        for (const auto& entry : entries) {
-            const std::size_t distance = editDistance(word, entry.first);
+        // The set is sorted, so the first word wins a tie.
+        for (auto it = entries.begin(); it != entries.end(); ++it) {
+            const std::size_t distance = editDistance(word, *it);
             if (distance < bestDistance) {
                 bestDistance = distance;
-                nearest.clear();
+                best = it;
             }
-            if (distance == bestDistance) nearest.insert(entry.first);
         }
 
-        if (nearest.empty()) return "";
-        return entries.at(*nearest.begin()) + "_FND";
+        if (best == entries.end()) return "";
+        return *best + "_FND";
     }
 
 public:
     explicit Vocabulary(const std::string& path) {
         std::ifstream input(path);
-        if (!input) throw std::runtime_error("Cannot open dictionary: " + path);
+        if (!input) throw FileOpenException("dictionary", path);
 
-        std::string line, key, value;
+        std::string line;
+        std::size_t lineNumber = 0;
         while (std::getline(input, line)) {
+            ++lineNumber;
             std::istringstream parser(line);
-            if (!(parser >> key)) continue;
-            if (!std::getline(parser >> std::ws, value) || value.empty())
-                throw std::runtime_error("Missing value for: " + key);
-            entries[lowercase(key)] = value;
+            std::string word, extra;
+            if (!(parser >> word)) continue;
+            if (parser >> extra)
+                throw DictionaryFormatException(lineNumber);
+            entries.insert(lowercase(word));
         }
+        if (input.bad() || !input.eof())
+            throw FileReadException("dictionary", path);
     }
 
-    std::string translate(std::string word, Mode mode) {
+    std::string processWord(std::string word, Mode mode) {
         word = lowercase(word);
         const auto existing = entries.find(word);
-        if (existing != entries.end()) return existing->second;
+        if (existing != entries.end()) return *existing;
 
-        if (mode == Mode::Extend)
-            return entries.emplace(word, word + "_DYN").first->second;
-        if (mode == Mode::Correct) return correction(word);
+        switch (mode) {
+        case Mode::Extend:
+            entries.insert(word);
+            return word + "_DYN";
+        case Mode::Correct:
+            return correction(word);
+        case Mode::Skip:
+            return "";
+        }
         return "";
     }
 
     void print(std::ostream& out) const {
-        for (const auto& entry : entries)
-            out << entry.first << ' ' << entry.second << '\n';
+        for (const auto& word : entries)
+            out << word << '\n';
     }
 };
+
+void processText(std::istream& source, std::ostream& out,
+                   Vocabulary& vocabulary, Mode mode) {
+    std::string line;
+    while (std::getline(source, line)) {
+        std::istringstream words(line);
+        std::string token;
+        bool first = true;
+        while (words >> token) {
+            const std::string result = vocabulary.processWord(token, mode);
+            if (result.empty()) continue;
+            if (!first) out << ' ';
+            out << result;
+            first = false;
+        }
+        out << '\n';
+    }
+}
 
 int main(int argc, char* argv[]) {
     if (argc != 3 && argc != 4) {
@@ -108,30 +168,24 @@ int main(int argc, char* argv[]) {
         const Mode mode = argc == 4 ? parseMode(argv[3]) : Mode::Skip;
         std::ifstream source(argv[1]);
         if (!source)
-            throw std::runtime_error("Cannot open text: " + std::string(argv[1]));
+            throw FileOpenException("text", argv[1]);
         Vocabulary vocabulary(argv[2]);
 
         std::cout << "NEW TEXT:\n";
-        std::string line;
-        while (std::getline(source, line)) {
-            std::istringstream words(line);
-            std::string token;
-            bool first = true;
-            while (words >> token) {
-                const std::string result = vocabulary.translate(token, mode);
-                if (result.empty()) continue;
-                if (!first) std::cout << ' ';
-                std::cout << result;
-                first = false;
-            }
-            std::cout << '\n';
-        }
+        processText(source, std::cout, vocabulary, mode);
+        if (source.bad() || !source.eof())
+            throw FileReadException("text", argv[1]);
 
         std::cout << "\nNEW DICT:\n";
         vocabulary.print(std::cout);
     }
-    catch (const std::exception& error) {
+    catch (const VocabularyException& error) {
         std::cerr << "Error: " << error.what() << '\n';
         return 1;
     }
+    catch (const std::exception& error) {
+        std::cerr << "Unexpected error: " << error.what() << '\n';
+        return 1;
+    }
+    return 0;
 }

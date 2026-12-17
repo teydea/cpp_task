@@ -1,0 +1,9 @@
+NEW TEXT:
+cat dog
+apple
+cat
+
+NEW DICT:
+apple
+cat
+dog

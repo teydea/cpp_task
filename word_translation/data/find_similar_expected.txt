@@ -1,0 +1,8 @@
+NEW TEXT:
+bat_FND apple_FND dog_FND cat
+
+NEW DICT:
+apple
+bat
+cat
+dog
