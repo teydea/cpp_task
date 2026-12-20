@@ -9,24 +9,30 @@
 
 #include "Function.h"
 
-PlotWidget::PlotWidget(const Vector& lo, const Vector& hi, const Function& function,
-    QWidget* parent)
-    : QWidget(parent), lo_(lo), hi_(hi), function_(function), heatmap_(300, 300, QImage::Format_RGB32)
-{
-    setMinimumSize(680, 640);
+PlotWidget::PlotWidget(QWidget* parent) : QWidget(parent) {
+    setMinimumSize(600, 480);
     setCursor(Qt::CrossCursor);
+}
 
+void PlotWidget::setSurface(const Vector& lo, const Vector& hi, const Function& function,
+    const QString& heading) {
+    lo_ = lo;
+    hi_ = hi;
+    heading_ = heading;
+    heatmap_ = QImage(300, 300, QImage::Format_RGB32);
     const int w = heatmap_.width();
     const int h = heatmap_.height();
     std::vector<double> levels(w * h);
-    double maxLevel = 0.0;
+    double minLevel = 0.0, maxLevel = 0.0;
     for (int row = 0; row < h; ++row) {
         for (int col = 0; col < w; ++col) {
             const Vector point{
                 lo_[0] + (col + 0.5) / w * (hi_[0] - lo_[0]),
                 hi_[1] - (row + 0.5) / h * (hi_[1] - lo_[1])
             };
-            const double level = std::log10(1.0 + std::max(0.0, function_.value(point)));
+            const double value = function.value(point);
+            const double level = std::copysign(std::log10(1.0 + std::abs(value)), value);
+            minLevel = std::min(minLevel, level);
             levels[row * w + col] = level;
             maxLevel = std::max(maxLevel, level);
         }
@@ -35,9 +41,9 @@ PlotWidget::PlotWidget(const Vector& lo, const Vector& hi, const Function& funct
     for (int row = 0; row < h; ++row) {
         for (int col = 0; col < w; ++col) {
             const double level = levels[row * w + col];
-            const double t = maxLevel > 0.0 ? level / maxLevel : 0.0;
+            const double t = maxLevel > minLevel ? (level - minLevel) / (maxLevel - minLevel) : 0.0;
             QColor color(235 + int(13 * t), 245 - int(19 * t), 255 - int(45 * t));
-            // Mark decade contours of 1 + f(x, y).
+            // Mark contours on the signed logarithmic scale.
             if ((col > 0 && int(level) != int(levels[row * w + col - 1])) ||
                 (row > 0 && int(level) != int(levels[(row - 1) * w + col]))) {
                 color = QColor(176, 175, 169);
@@ -56,7 +62,7 @@ int PlotWidget::beginRun(double x, double y, double f) {
     trace_.clear();
     trace_.append(QPointF(x, y));
     status_ = QString("Start (%1, %2)    f = %3    Running...")
-        .arg(x, 0, 'g', 4).arg(y, 0, 'g', 4).arg(f, 0, 'g', 6);
+        .arg(x, 0, 'g', 7).arg(y, 0, 'g', 7).arg(f, 0, 'g', 6);
     update();
     return runId_;
 }
@@ -69,9 +75,9 @@ void PlotWidget::addPoints(const std::vector<QPointF>& points, int runId) {
 
 void PlotWidget::setResult(double f, int iterations, const QString& reason, int runId) {
     if (runId != runId_) return;
-    status_ = QString("Start (%1, %2)    f = %3    Steps: %4    %5")
-        .arg(trace_.front().x(), 0, 'g', 4)
-        .arg(trace_.front().y(), 0, 'g', 4)
+    status_ = QString("Result (%1, %2)    f = %3    Steps: %4\n%5")
+        .arg(trace_.back().x(), 0, 'g', 7)
+        .arg(trace_.back().y(), 0, 'g', 7)
         .arg(f, 0, 'g', 6)
         .arg(iterations)
         .arg(reason);
@@ -79,7 +85,14 @@ void PlotWidget::setResult(double f, int iterations, const QString& reason, int 
 }
 
 QRectF PlotWidget::plotRect() const {
-    return QRectF(68, 96, width() - 92, height() - 160);
+    QRectF area(68, 96, width() - 92, height() - 180);
+    if (hi_[0] - lo_[0] == hi_[1] - lo_[1]) {
+        const double side = std::min(area.width(), area.height());
+        const auto center = area.center();
+        area.setSize(QSizeF(side, side));
+        area.moveCenter(center);
+    }
+    return area;
 }
 
 QPointF PlotWidget::toScreen(const QPointF& point) const {
@@ -89,6 +102,7 @@ QPointF PlotWidget::toScreen(const QPointF& point) const {
 }
 
 void PlotWidget::paintEvent(QPaintEvent*) {
+    if (heatmap_.isNull()) return;
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
@@ -99,7 +113,7 @@ void PlotWidget::paintEvent(QPaintEvent*) {
     heading.setBold(true);
     p.setFont(heading);
     p.drawText(QRectF(24, 12, width() - 48, 28),
-        "Rosenbrock function: f(x, y) = (1 - x)^2 + 100(y - x^2)^2");
+        heading_);
 
     QFont label = p.font();
     label.setPointSize(9);
@@ -107,9 +121,9 @@ void PlotWidget::paintEvent(QPaintEvent*) {
     p.setFont(label);
     p.setPen(QColor(75, 85, 100));
     p.drawText(QRectF(24, 43, width() - 48, 19),
-        "Background: log10(1 + f), contour lines: equal values");
+        "Background: signed log10(1 + |f|)     Lines: equal function values");
     p.drawText(QRectF(24, 64, width() - 48, 19),
-        "Green: start     Blue: descent path     Red: current point     Click the plot to restart");
+        "Green: start     Blue: search path     Red: current point     Click the plot to restart");
 
     const QRectF r = plotRect();
     p.drawImage(r, heatmap_);
@@ -127,11 +141,11 @@ void PlotWidget::paintEvent(QPaintEvent*) {
         const double y = r.bottom() - i * r.height() / 5.0;
         p.drawText(QRectF(x - 30, r.bottom() + 5, 60, 18), Qt::AlignCenter,
             QString::number(lo_[0] + i * (hi_[0] - lo_[0]) / 5.0, 'g', 3));
-        p.drawText(QRectF(4, y - 10, 58, 20), Qt::AlignRight | Qt::AlignVCenter,
+        p.drawText(QRectF(r.left() - 64, y - 10, 58, 20), Qt::AlignRight | Qt::AlignVCenter,
             QString::number(lo_[1] + i * (hi_[1] - lo_[1]) / 5.0, 'g', 3));
     }
     p.drawText(QRectF(r.right() - 16, r.bottom() + 26, 22, 18), "x");
-    p.drawText(QRectF(47, r.top() - 23, 18, 18), "y");
+    p.drawText(QRectF(r.left() - 21, r.top() - 23, 18, 18), "y");
 
     p.save();
     p.setClipRect(r);
@@ -154,11 +168,11 @@ void PlotWidget::paintEvent(QPaintEvent*) {
     p.restore();
 
     p.setPen(QColor(35, 44, 58));
-    p.drawText(QRectF(24, height() - 38, width() - 48, 25), status_);
+    p.drawText(QRectF(24, height() - 46, width() - 48, 44), Qt::AlignLeft, status_);
 }
 
 void PlotWidget::mousePressEvent(QMouseEvent* event) {
-    if (event->button() == Qt::LeftButton && plotRect().contains(event->position())) {
+    if (!heatmap_.isNull() && event->button() == Qt::LeftButton && plotRect().contains(event->position())) {
         const QRectF r = plotRect();
         const double x = lo_[0] + (event->position().x() - r.left()) / r.width() * (hi_[0] - lo_[0]);
         const double y = lo_[1] + (r.bottom() - event->position().y()) / r.height() * (hi_[1] - lo_[1]);

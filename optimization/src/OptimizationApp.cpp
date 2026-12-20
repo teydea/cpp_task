@@ -1,109 +1,56 @@
 #include "OptimizationApp.h"
-
-#include <QApplication>
-#include <QMetaObject>
-
-#include <atomic>
-#include <exception>
-#include <iostream>
-#include <memory>
-#include <thread>
-#include <utility>
-#include <vector>
-
-#include "Domain.h"
 #include "GradientDescent.h"
-#include "LineSearch.h"
-#include "PlotWidget.h"
-#include "StopCriterion.h"
+#include "RandomSearch.h"
 #include "TestFunctions.h"
+#include <cmath>
+#include <stdexcept>
 
-namespace {
-class CancelCriterion final : public StopCriterion {
-public:
-    explicit CancelCriterion(const std::atomic<bool>& flag) : flag_(flag) {}
+std::unique_ptr<Function> Settings::makeFunction() const {
+    for (int i = 0; i < 2; ++i) {
+        if (!(lower[i] < upper[i]) || !std::isfinite(upper[i] - lower[i]))
+            throw std::invalid_argument("Each lower bound must be below its upper bound.");
+        if (!(lower[i] <= start[i] && start[i] <= upper[i]))
+            throw std::invalid_argument("Start point outside the rectangle.");
+    }
+    if (iterations < 1 || fTolerance < 0 || xTolerance < 0)
+        throw std::invalid_argument("Use a positive iteration limit and nonnegative tolerances.");
+    if (method == Method::Gradient) {
+        if (!(h > 0 && precision > 0 && precision < maxStep && std::isfinite(maxStep / precision)))
+            throw std::invalid_argument("Require h > 0 and 0 < precision < max step.");
+    } else if (probability < 0 || probability > 1 || radius <= 0 || seed < 0) {
+        throw std::invalid_argument("Require probability in [0, 1], radius > 0 and seed >= 0.");
+    }
 
-    bool should_stop(const Snapshot&) const override { return flag_.load(); }
-    std::string describe() const override { return "cancelled"; }
-
-private:
-    const std::atomic<bool>& flag_;
-};
+    std::unique_ptr<Function> function;
+    switch (objective) {
+    case Objective::Sphere: function = std::make_unique<Sphere>(); break;
+    case Objective::Linear: function = std::make_unique<Polynomial>(coefficients); break;
+    default: function = std::make_unique<Rosenbrock>(); break;
+    }
+    for (double x : {lower[0], upper[0]}) {
+        for (double y : {lower[1], upper[1]}) {
+            if (!std::isfinite(function->value({x, y})))
+                throw std::invalid_argument("Function overflow. Reduce bounds or coefficients.");
+        }
+    }
+    return function;
 }
 
-int runOptimizationApp(int argc, char** argv) {
-    QApplication app(argc, argv);
+OptimizationResult runOptimization(const Settings& s, const Function& function,
+    ProgressHook progress, std::shared_ptr<StopCriterion> cancel) {
+    ClosedRectangle box(2, s.lower, s.upper);
+    std::vector<std::shared_ptr<StopCriterion>> rules;
+    if (cancel) rules.push_back(cancel);
+    rules.push_back(std::make_shared<MaxIterations>(s.iterations));
+    if (s.fTolerance > 0) rules.push_back(std::make_shared<FunctionTolerance>(s.fTolerance));
+    if (s.xTolerance > 0) rules.push_back(std::make_shared<StepTolerance>(s.xTolerance));
 
-    Sphere rb(2);
-    ClosedRectangle box(2, { -10.0, -10.0 }, { 10.0, 10.0 });
-    FibonacciLineSearch fib(0.5, 1e-8);
-    GradientDescent gd(fib, 1e-6);
-
-    PlotWidget widget(box.lower(), box.upper(), rb);
-    widget.setWindowTitle("Gradient Descent - Rosenbrock");
-    widget.resize(850, 760);
-
-    std::atomic<bool> cancel{ false };
-    std::vector<std::shared_ptr<StopCriterion>> rules{
-        std::make_shared<CancelCriterion>(cancel),
-        std::make_shared<MaxIterations>(10000)
-    };
-    std::atomic<int> exitCode{ 0 };
-    std::thread worker;
-
-    auto startRun = [&](Vector x0) {
-        cancel.store(true);
-        if (worker.joinable()) worker.join();
-        cancel.store(false);
-        exitCode.store(0);
-        const int runId = widget.beginRun(x0[0], x0[1], rb.value(x0));
-
-        worker = std::thread([&, x0 = std::move(x0), runId]() {
-            std::vector<QPointF> batch;
-            auto flush = [&]() {
-                if (batch.empty()) return;
-                auto points = std::move(batch);
-                batch.clear();
-                QMetaObject::invokeMethod(&widget,
-                    [&widget, points = std::move(points), runId]() {
-                        widget.addPoints(points, runId);
-                    }, Qt::QueuedConnection);
-            };
-
-            try {
-                ProgressHook hook = [&](const Snapshot& snap) {
-                    if (snap.iter == 0) return;
-                    batch.emplace_back(snap.x[0], snap.x[1]);
-                    if (batch.size() >= 64) flush();
-                };
-
-                const auto result = gd.optimize(rb, box, x0, rules, hook);
-                flush();
-                QMetaObject::invokeMethod(&widget, [&widget, result, runId]() {
-                    widget.setResult(result.f, result.iters,
-                        QString::fromStdString(result.reason), runId);
-                }, Qt::QueuedConnection);
-                std::cout << "Result: x=(" << result.x[0] << ", " << result.x[1] << ")"
-                    << ", f=" << result.f << ", iters=" << result.iters
-                    << ", reason=" << result.reason << std::endl;
-            }
-            catch (const std::exception& e) {
-                std::cerr << "Optimization failed: " << e.what() << std::endl;
-                exitCode.store(1);
-                const QString message = QString("Error: %1").arg(e.what());
-                QMetaObject::invokeMethod(&widget, [&widget, message, runId]() {
-                    widget.setResult(0.0, 0, message, runId);
-                }, Qt::QueuedConnection);
-            }
-        });
-    };
-
-    widget.setStartCallback([&](double x, double y) { startRun({ x, y }); });
-    widget.show();
-    startRun({ 3.0, -4.0 });
-
-    app.exec();
-    cancel.store(true);
-    if (worker.joinable()) worker.join();
-    return exitCode.load();
+    if (s.method == Method::Random) {
+        std::mt19937 rng(s.seed);
+        RandomSearch search(rng, s.probability, s.radius);
+        return search.optimize(function, box, s.start, rules, progress);
+    }
+    FibonacciLineSearch line(s.maxStep, s.precision);
+    GradientDescent descent(line, s.h);
+    return descent.optimize(function, box, s.start, rules, progress);
 }

@@ -11,8 +11,9 @@ class Function;
 
 class PlotWidget : public QWidget {
 public:
-    PlotWidget(const Vector& lo, const Vector& hi, const Function& function,
-        QWidget* parent = nullptr);
+    explicit PlotWidget(QWidget* parent = nullptr);
+    void setSurface(const Vector& lo, const Vector& hi, const Function& function,
+        const QString& heading);
     void setStartCallback(std::function<void(double, double)> callback);
     int beginRun(double x, double y, double f);
     void addPoints(const std::vector<QPointF>& points, int runId);
@@ -26,7 +27,7 @@ private:
     QRectF plotRect() const;
     QPointF toScreen(const QPointF& point) const;
     Vector lo_, hi_;
-    const Function& function_;
+    QString heading_;
     QImage heatmap_;
     QVector<QPointF> trace_;
     std::function<void(double, double)> startCallback_;

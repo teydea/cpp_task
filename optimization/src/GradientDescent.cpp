@@ -33,6 +33,8 @@ OptimizationResult GradientDescent::optimize(
     }
 
     for (int iter = 1; ; ++iter) {
+        x_prev = x;
+        f_prev = f;
         Vector g = func.gradient(x, h_);
         double nrm = 0.0;
         for (double v : g) nrm += v * v;
@@ -50,8 +52,6 @@ OptimizationResult GradientDescent::optimize(
                 xn = domain.clip(xn);
                 double fn = func.value(xn);
                 if (fn < f) {
-                    x_prev = x;
-                    f_prev = f;
                     x = std::move(xn);
                     f = fn;
                     improved = true;
@@ -71,6 +71,13 @@ OptimizationResult GradientDescent::optimize(
                 result.reason = rule->describe();
                 return result;
             }
+        }
+        if (!improved) {
+            result.x = x;
+            result.f = f;
+            result.iters = iter;
+            result.reason = "no improving step";
+            return result;
         }
     }
 }
