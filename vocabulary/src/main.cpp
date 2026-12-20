@@ -84,7 +84,6 @@ class Vocabulary {
         std::size_t bestDistance = std::numeric_limits<std::size_t>::max();
         auto best = entries.end();
 
-        // The set is sorted, so the first word wins a tie.
         for (auto it = entries.begin(); it != entries.end(); ++it) {
             const std::size_t distance = editDistance(word, *it);
             if (distance < bestDistance) {
@@ -160,7 +159,7 @@ void processText(std::istream& source, std::ostream& out,
 
 int main(int argc, char* argv[]) {
     if (argc != 3 && argc != 4) {
-        std::cerr << "Usage: " << argv[0] << " TEXT DICT [n|a|f]\n";
+        std::cerr << "Usage: " << argv[0] << " <TEXT_FILE> <DICTIONARY_FILE> [n|a|f]\n";
         return 1;
     }
 
@@ -179,13 +178,14 @@ int main(int argc, char* argv[]) {
         std::cout << "\nNEW DICT:\n";
         vocabulary.print(std::cout);
     }
-    catch (const VocabularyException& error) {
-        std::cerr << "Error: " << error.what() << '\n';
+    catch (const VocabularyException& e) {
+        std::cerr << "Error: " << e.what() << '\n';
         return 1;
     }
-    catch (const std::exception& error) {
-        std::cerr << "Unexpected error: " << error.what() << '\n';
+    catch (const std::exception& e) {
+        std::cerr << "Unexpected error: " << e.what() << '\n';
         return 1;
     }
+
     return 0;
 }

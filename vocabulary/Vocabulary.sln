@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.14.36705.20 d17.14
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "WordTranslation", "WordTranslation.vcxproj", "{BA2D4516-950A-4AF4-829E-C07D7F0F8E71}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Vocabulary", "Vocabulary.vcxproj", "{BA2D4516-950A-4AF4-829E-C07D7F0F8E71}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

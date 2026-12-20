@@ -22,7 +22,7 @@
     <VCProjectVersion>17.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>
     <ProjectGuid>{ba2d4516-950a-4af4-829e-c07d7f0f8e71}</ProjectGuid>
-    <RootNamespace>WordTranslation</RootNamespace>
+    <RootNamespace>Vocabulary</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
