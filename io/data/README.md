@@ -1,4 +1,4 @@
-Run `IO` from the `io` directory without arguments to read `data/input.tsv`.
+Run `IO data/input.tsv` from the `io` directory to read `data/input.tsv`.
 Pass a different path as the first argument to check another case.
 
 | File | Expected result |

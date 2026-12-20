@@ -167,35 +167,46 @@ void parseFile(const string& filename,
     file.close();
 }
 
+void printTable(const vector<string>& headers, const vector<vector<double>>& data)
+{
+    const auto printRow = [](const auto& row) {
+        for (size_t i = 0; i < row.size(); ++i)
+        {
+            if (i != 0)
+                cout << '\t';
+            cout << row[i];
+        }
+        cout << '\n';
+    };
+
+    printRow(headers);
+    for (const auto& row : data)
+        printRow(row);
+}
+
 int main(int argc, char* argv[])
 {
-    vector<string> headers;
-    vector<vector<double>> data;
+    if (argc != 2)
+    {
+        cerr << "Usage: " << argv[0] << " <INPUT_FILE>\n";
+        return 1;
+    }
 
     try
     {
-        parseFile(argc > 1 ? argv[1] : "data/input.tsv", headers, data);
-
-        for (size_t i = 0; i < headers.size(); i++)
-            cout << headers[i] << '\t';
-
-        cout << endl;
-
-        for (size_t i = 0; i < data.size(); i++)
-        {
-            for (size_t j = 0; j < data[i].size(); j++)
-                cout << data[i][j] << '\t';
-            cout << endl;
-        }
+        vector<string> headers;
+        vector<vector<double>> data;
+        parseFile(argv[1], headers, data);
+        printTable(headers, data);
     }
     catch (const ParserException& e)
     {
-        cerr << "Error: " << e.what() << endl;
+        cerr << "Error: " << e.what() << '\n';
         return 1;
     }
     catch (const exception& e)
     {
-        cerr << "Unexpected error: " << e.what() << endl;
+        cerr << "Unexpected error: " << e.what() << '\n';
         return 1;
     }
 
