@@ -1,39 +1,24 @@
 # NumGradDescCLI
 
-Открой PowerShell в папке с `NumGradDescCLI.exe`, например в `x64/Release`.
+Запуск из папки с бинарником (например, `x64/Release`):
 
-```powershell
-.\NumGradDescCLI.exe <функция> <метод> <X> <Y> [параметры]
+```bash
+./NumGradDescCLI <rosenbrock|sphere|linear> <gradient|random> <X> <Y> [опции]
 ```
 
-- Функция — `rosenbrock`, `sphere` или `linear`.
-- Метод — `gradient` (градиентный спуск) или `random` (случайный поиск).
-- X и Y — координаты начальной точки через пробел.
-
-### Примеры
-
-```powershell
-.\NumGradDescCLI.exe rosenbrock gradient 3 -4
-.\NumGradDescCLI.exe sphere random 5 -7 --iterations 50000
-.\NumGradDescCLI.exe linear gradient 0 0 --coeff 2 -3 --bounds -2 5 -4 3
+**Примеры:**
+```bash
+./NumGradDescCLI rosenbrock gradient 3 -4
+./NumGradDescCLI sphere random 5 -7 --iterations 50000
+./NumGradDescCLI linear gradient 0 0 --coeff 2 -3 --bounds -2 5 -4 3
 ```
 
-### Дополнительные параметры
+**Опции (необязательные):**
+- `--bounds xmin xmax ymin ymax` — границы области
+- `--iterations N` — макс. итераций
+- `--ftol E` / `--xtol E` — точность по функции / координатам
+- `--coeff a b` — коэффициенты `a*x + b*y` для `linear`
+- `gradient`: `--step S` (макс. шаг), `--precision E` (точность Фибоначчи), `--h H` (шаг дифф.)
+- `random`: `--probability P` (вероятность), `--radius R` (радиус), `--seed N` (сид)
 
-Если параметр пропустить, программа возьмёт значение по умолчанию.
-
-| Параметр | Что задаёт |
-|---|---|
-| `--bounds xmin xmax ymin ymax` | Границы области |
-| `--iterations N` | Максимальное число итераций |
-| `--ftol E` | Точность по функции |
-| `--xtol E` | Точность по координатам |
-| `--coeff a b` | Коэффициенты функции `linear` (`a*x + b*y`) |
-| `--step S` | Максимальный шаг для `gradient` |
-| `--precision E` | Точность поиска Фибоначчи для `gradient` |
-| `--h H` | Шаг дифференцирования для `gradient` |
-| `--probability P` | Вероятность локального поиска для `random` |
-| `--radius R` | Радиус локального поиска для `random` |
-| `--seed N` | Начальное значение генератора случайных чисел для `random` |
-
-Справка — `.\NumGradDescCLI.exe --help`.
+Справка: `./NumGradDescCLI --help`
