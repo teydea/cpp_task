@@ -15,7 +15,7 @@ std::unique_ptr<Function> Settings::makeFunction() const {
     if (iterations < 0 || fTolerance < 0 || xTolerance < 0)
         throw std::invalid_argument(
             "Use a nonnegative iteration limit (0 disables it) and nonnegative tolerances.");
-    if (iterations == 0 && fTolerance == 0 && xTolerance == 0)
+    if (criteria.empty() && iterations == 0 && fTolerance == 0 && xTolerance == 0)
         throw std::invalid_argument("At least one stop criterion must be enabled.");
     if (method == Method::Gradient) {
         if (!(h > 0 && precision > 0 && precision < maxStep && std::isfinite(maxStep / precision)))
@@ -43,11 +43,14 @@ std::unique_ptr<Function> Settings::makeFunction() const {
 OptimizationResult runOptimization(const Settings& s, const Function& function,
     ProgressHook progress, std::shared_ptr<StopCriterion> cancel) {
     ClosedRectangle box(2, s.lower, s.upper);
-    std::vector<std::shared_ptr<StopCriterion>> rules;
+
+    std::vector<std::shared_ptr<StopCriterion>> rules = s.criteria;
+    if (rules.empty()) {
+        if (s.iterations > 0) rules.push_back(std::make_shared<MaxIterations>(s.iterations));
+        if (s.fTolerance > 0) rules.push_back(std::make_shared<FunctionTolerance>(s.fTolerance));
+        if (s.xTolerance > 0) rules.push_back(std::make_shared<StepTolerance>(s.xTolerance));
+    }
     if (cancel) rules.push_back(cancel);
-    if (s.iterations > 0) rules.push_back(std::make_shared<MaxIterations>(s.iterations));
-    if (s.fTolerance > 0) rules.push_back(std::make_shared<FunctionTolerance>(s.fTolerance));
-    if (s.xTolerance > 0) rules.push_back(std::make_shared<StepTolerance>(s.xTolerance));
 
     FibonacciLineSearch line(s.maxStep, s.precision);
     std::mt19937 rng(s.seed);

@@ -48,6 +48,7 @@ namespace {
                     s.iterations = 0;
                     s.fTolerance = 0;
                     s.xTolerance = 0;
+                    s.criteria.clear();
                     stopGiven = true;
                 }
                 if (i == argc) throw std::invalid_argument("Missing --stop type.");
@@ -57,13 +58,15 @@ namespace {
                 if (type == "iterations") {
                     if (value < 1 || std::floor(value) != value)
                         throw std::invalid_argument("iterations must be a positive integer");
-                    s.iterations = static_cast<int>(value);
+                    s.criteria.push_back(std::make_shared<MaxIterations>(static_cast<int>(value)));
                 }
-                else if (type == "ftol" || type == "xtol") {
-                    if (value <= 0)
-                        throw std::invalid_argument(type + " must be positive");
-                    if (type == "ftol") s.fTolerance = value;
-                    else s.xTolerance = value;
+                else if (type == "ftol") {
+                    if (value <= 0) throw std::invalid_argument("ftol must be positive");
+                    s.criteria.push_back(std::make_shared<FunctionTolerance>(value));
+                }
+                else if (type == "xtol") {
+                    if (value <= 0) throw std::invalid_argument("xtol must be positive");
+                    s.criteria.push_back(std::make_shared<StepTolerance>(value));
                 }
                 else {
                     throw std::invalid_argument("Unknown --stop type: " + type);

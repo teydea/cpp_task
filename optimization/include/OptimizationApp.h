@@ -7,9 +7,11 @@ enum class Method { Gradient, Random };
 struct Settings {
     Objective objective = Objective::Rosenbrock;
     Method method = Method::Gradient;
-    Vector start{3, -4}, lower{-10, -10}, upper{10, 10}, coefficients{1, 1};
+    Vector start{ 3, -4 }, lower{ -10, -10 }, upper{ 10, 10 }, coefficients{ 1, 1 };
     int iterations = 10000;
     double fTolerance = 0, xTolerance = 0;
+    std::vector<std::shared_ptr<StopCriterion>> criteria;
+
     double maxStep = 0.5, precision = 1e-8, h = 1e-6;
     double probability = 0.5, radius = 1;
     int seed = 42;
