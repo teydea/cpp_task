@@ -9,10 +9,11 @@ namespace {
     void usage(std::ostream& out, const char* program) {
         out << "Usage: " << program << " <rosenbrock|sphere|linear> <gradient|random> X Y [options]\n"
             << "  --bounds XMIN XMAX YMIN YMAX   --coeff A B (linear: A*x + B*y)\n"
-            << "  --iterations N   --ftol F   --xtol X   (0 disables a tolerance)\n"
+            << "  --stop <iterations N | ftol F | xtol X>   (repeatable; replaces defaults)\n"
             << "  gradient: --step MAX   --precision EPS   --h H\n"
             << "  random:   --probability P   --radius R   --seed N\n";
     }
+
     Settings parse(int argc, char* argv[]) {
         Settings s;
         const std::string function = argv[1], method = argv[2];
@@ -31,16 +32,43 @@ namespace {
         };
         read(s.start[0]);
         read(s.start[1]);
+
+        bool stopGiven = false;
         while (i < argc) {
             const std::string option = argv[i++];
             if (option == "--bounds") {
                 read(s.lower[0]); read(s.upper[0]);
                 read(s.lower[1]); read(s.upper[1]);
-            } else if (option == "--coeff" && s.objective == Objective::Linear) {
+            }
+            else if (option == "--coeff" && s.objective == Objective::Linear) {
                 read(s.coefficients[0]); read(s.coefficients[1]);
-            } else if (option == "--iterations") read(s.iterations);
-            else if (option == "--ftol") read(s.fTolerance);
-            else if (option == "--xtol") read(s.xTolerance);
+            }
+            else if (option == "--stop") {
+                if (!stopGiven) {
+                    s.iterations = 0;
+                    s.fTolerance = 0;
+                    s.xTolerance = 0;
+                    stopGiven = true;
+                }
+                if (i == argc) throw std::invalid_argument("Missing --stop type.");
+                const std::string type = argv[i++];
+                double value = 0;
+                read(value);
+                if (type == "iterations") {
+                    if (value < 1 || std::floor(value) != value)
+                        throw std::invalid_argument("iterations must be a positive integer");
+                    s.iterations = static_cast<int>(value);
+                }
+                else if (type == "ftol" || type == "xtol") {
+                    if (value <= 0)
+                        throw std::invalid_argument(type + " must be positive");
+                    if (type == "ftol") s.fTolerance = value;
+                    else s.xTolerance = value;
+                }
+                else {
+                    throw std::invalid_argument("Unknown --stop type: " + type);
+                }
+            }
             else if (method == "gradient" && option == "--step") read(s.maxStep);
             else if (method == "gradient" && option == "--precision") read(s.precision);
             else if (method == "gradient" && option == "--h") read(s.h);
